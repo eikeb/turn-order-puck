@@ -18,7 +18,7 @@ acting as **host**. An optional companion app adds statistics and settings.
 ## Version 1 at a glance
 
 **Pucks (work without the app)**
-- Identical pucks with simple hardware: one single-color LED and one push button.
+- Identical pucks with simple hardware: one push button with a built-in LED ring.
   Player colors and the LED ring come in P2.
 - Any puck can start a game and becomes the host. Others join by pressing their button.
   Players are numbered by join order.
@@ -27,7 +27,7 @@ acting as **host**. An optional companion app adds statistics and settings.
 - New round starts automatically when everyone has passed.
 - Change the turn order mid-game (reorder mode).
 - The active puck pulses; waiting pucks glow dimly; passed pucks go dark.
-- Battery powered, USB-C charging, power switch.
+- Battery powered, USB-C charging. No power switch: hold the button to turn a puck on; it sleeps by itself, or the host sends the whole set to sleep.
 
 **Web app (minimal)**
 - Live view: turn order, active player, passed players, current turn time.
@@ -43,16 +43,17 @@ acting as **host**. An optional companion app adds statistics and settings.
 |-------|----------|
 | Controls | One button with short, long and double presses. Rarely used actions are in a host-only menu. See [Controls for version 1](#controls-for-version-1). |
 | Player count | 2–8 pucks per set. Typical game: 4–5. |
-| Simple hardware first | Version 1 uses one single-color LED and one panel-mount push button, to get a working set quickly. The LED ring and the whole-lid button follow in P2. |
+| Simple hardware first | Version 1 uses one illuminated panel-mount push button (LED ring around the cap), to get a working set quickly. The LED ring and the whole-lid button follow in P2. |
 | Player color | v1: none. Every puck has the same single-color LED; players are numbered by join order, and the app shows names by number. P2: set in firmware with RGB LEDs (the ring). All pucks stay identical and interchangeable. Colored housings are optional decoration. |
 | Feedback | v1: one LED, no display. P2: LED ring. |
-| LED (v1) | One diffused 5 mm LED (red, orange or yellow) with a series resistor, driven directly from a 3.3 V pin. PWM pulses and dims it. White, blue and bright green LEDs need about 3 V and would be dim. |
-| Button (v1) | A panel-mount momentary push button (12 or 16 mm) screwed into the top cover. Its depth behind the panel partly decides the puck's height. |
+| LED (v1) | The blue LED ring built into the push button (5–12 V version, resistor built in), driven directly from a 3.3 V pin. PWM pulses and dims it. If it's too dim at 3.3 V, a transistor powers it from the battery instead (see [PARTS.md](PARTS.md), LED ring test). |
+| Button (v1) | A 12 mm metal momentary push button with a built-in LED ring (bought), screwed into the top cover. Its depth behind the panel partly decides the puck's height. |
 | Button (P2) | The whole lid is the button: a flat, printed lid floating above the 16-LED ring and pressing a switch underneath (MX-style keyboard switch recommended). Arcade and metal buttons were rejected for this design: arcade buttons make the puck bigger, and both kinds would need extra work to keep the ring's segments and colors. |
 | LED ring (P2) | Generic 16-LED WS2812B ring, about 45 mm outside and 32 mm inside (check the exact size of the ring we buy). Powered directly from the battery (3.7–4.2 V), because the XIAO's 5 V pin only works on USB power. At battery voltage, the XIAO's 3.3 V data signal drives the LEDs reliably. The button can sit in the middle of the ring. Order a few spare rings, since quality varies. |
 | Battery | 3000 mAh LiPo, 65 × 35 × 10 mm (ordered). Lasts several game evenings; charging from empty takes long (see NF-01). |
-| Puck shape and size | A rounded rectangle of about 78 × 58 mm, following the rectangular battery so little space is wasted (a round puck would need about 86 mm). The height is about 20 mm plus the button's depth, so roughly 32–40 mm. See [SHELL.md](SHELL.md). |
+| Puck shape and size | A rounded rectangle of about 78 × 58 mm, following the rectangular battery so little space is wasted (a round puck would need about 86 mm). The height is about 20 mm plus the button's depth, so roughly 47 mm with the bought button (to be measured). See [SHELL.md](SHELL.md). |
 | Housing | Two printed parts: a body (top and side wall) and a bottom plate held on by 4 pairs of magnets, so it opens without tools. The battery sits on the plate; everything else is in the body. Details in [SHELL.md](SHELL.md). |
+| Power | No power switch. The XIAO goes into deep sleep instead and the button wakes it. Hold ≈ 1 s to turn on; auto-sleep after a few minutes outside a game; "Sleep all" in the host menu. See [Power](#controls-for-version-1) and [PARTS.md](PARTS.md#power-no-switch). |
 | Microcontroller | Seeed XIAO ESP32-S3 in every puck. It has ESP-NOW, Wi-Fi and Bluetooth, plus a built-in LiPo charger. |
 | Antenna | The included flexible sticker antenna goes inside every puck's housing, not just the host's. ESP-NOW, Wi-Fi and Bluetooth all use the same radio, and without the antenna the range is only centimeters. |
 | App | Web app that runs on Android and iOS. |
@@ -70,6 +71,22 @@ While a button is held, the LED shows which action will happen on release:
 it **blinks once** when the press becomes long (≈ 1 s) and **twice** when it
 becomes very long (≈ 3 s, host only). With the ring in P2, it fills up
 instead.
+
+**Power**
+
+Draft timeouts; we'll tune them on the prototype.
+
+| Situation | What happens |
+|-----------|--------------|
+| Puck asleep, button held ≈ 1 s | Turns on; the ring fades in. A shorter press (a bump in the box) wakes the chip only for a moment, and it goes straight back to sleep. The press that turns a puck on does nothing else. |
+| Not in a game (idle, lobby, game ended) | Sleeps after ≈ 5 min without a press. |
+| Lost contact with the host | Sleeps after ≈ 5 min. |
+| Game running, no press on any puck for ≈ 60 min | The host sends the whole set to sleep (a forgotten game). |
+| Host menu → Sleep all | The whole set goes to sleep at once, e.g. at the end of the evening. |
+| Battery below ≈ 3.4 V | The puck goes to sleep and won't wake until it's charged. |
+
+There is no "off" gesture on a single puck: long presses already mean
+pass, start game and host menu. A single puck just sleeps by itself.
 
 **Lobby (no game running)**
 
@@ -91,12 +108,14 @@ instead.
 | Host | Very long press | Open the host menu. |
 
 **Host menu** (the LED blinks the option number: 1 blink = Reorder,
-2 blinks = End game; with the ring in P2, colors or segments. Short press =
+2 blinks = End game, 3 blinks = Sleep all; with the ring in P2, colors or segments. Short press =
 next option, long press = choose, double press = leave)
 
 - **Reorder:** all players press their pucks again in the new order; the host
   confirms with a long press. The current player keeps the turn.
 - **End game:** ends the session and keeps the turn log for the app.
+- **Sleep all:** ends the game (if one is running) and sends every puck to
+  sleep.
 - Later: reverse direction, pause, skip a player, …
 
 **Rounds:** when every player has passed, a new round begins. The start
@@ -109,14 +128,14 @@ player moves one seat clockwise (configurable later).
 | ID | Feature | Notes | Src | Priority |
 |----|---------|-------|-----|----------|
 | HW-01 | Dedicated player color per puck | Set in firmware via RGB LEDs (the ring, HW-03). v1 has a single-color LED, so pucks have no color yet. | ★ | P2 |
-| HW-02 | One large button | v1: a panel-mount push button (12 or 16 mm) in the top cover. P2: the whole top is the button, so it is easy to hit without looking: a mechanical switch under a floating lid. | ★ | **P1** (push button) / P2 (lid) |
-| HW-03 | "Your turn" indicator | v1: one single-color LED, bright and pulsing on the active puck. P2: 16-LED WS2812B ring under a translucent diffuser. | ★ | **P1** (LED) / P2 (ring) |
+| HW-02 | One large button | v1: a 12 mm illuminated push button in the top cover. P2: the whole top is the button, so it is easy to hit without looking: a mechanical switch under a floating lid. | ★ | **P1** (push button) / P2 (lid) |
+| HW-03 | "Your turn" indicator | v1: the push button's LED ring, bright and pulsing on the active puck. P2: 16-LED WS2812B ring under a translucent diffuser. | ★ | **P1** (LED) / P2 (ring) |
 | HW-04 | Show whose turn it is on every puck | Other pucks glow dimly in the active player's color. Needs RGB LEDs (HW-01). | ★ | P2 |
 | HW-05 | "You're next" hint | The next player's puck shows a subtle marker. Firmware only. | ☆ | P2 |
 | HW-06 | Battery + USB-C charging | 3000 mAh LiPo cell; a dev board with built-in charging keeps it simple. The USB-C port is reachable from outside. | ☆ | **P1** |
 | HW-07 | Charging dock | One tray that charges all pucks via pogo pins or magnets. | ☆ | P3 |
-| HW-08 | Battery level indicator | Show charge on startup and warn when low. | ☆ | P2 |
-| HW-09 | Power switch or auto sleep | v1: simple slide switch. Later: deep sleep with wake on button press. | ☆ | **P1** (switch) / P2 (sleep) |
+| HW-08 | Battery level indicator | v1: the firmware reads the battery voltage and won't wake below ≈ 3.4 V, because there is no power switch. Later: show charge on startup and warn when low. | ☆ | **P1** (cutoff) / P2 (display) |
+| HW-09 | Power switch or auto sleep | No switch. Deep sleep, wake by holding the button, auto-sleep timeouts and "Sleep all" in the host menu (see [Power](#controls-for-version-1)). | ☆ | **P1** |
 | HW-10 | Vibration motor | Haptic "your turn" signal. | ☆ | P3 |
 | HW-11 | Buzzer / speaker | Audio feedback for turn change, timer, roulette. | ☆ | P3 |
 | HW-12 | Accelerometer | Gestures such as flip to pass or shake to randomize. Short, long and double presses are enough. | ☆ | ✗ |
@@ -206,10 +225,10 @@ player moves one seat clockwise (configurable later).
 
 | ID | Goal | Notes | Src | Priority |
 |----|------|-------|-----|----------|
-| NF-01 | Battery life | At least one long game evening (≥ 6 h active). Rough estimate for v1 (single LED): ~85–100 mA for a regular puck, ~95–130 mA for the host with the hotspot, so the 3000 mAh battery lasts about 23–35 h, several game evenings. The P2 ring adds more: its 16 WS2812B LEDs draw ~1 mA each even when dark (~16 mA), plus the light itself. The XIAO's charger is slow (~100 mA): charging from empty takes ~30 h, but recharging after one evening (~0.6–0.8 Ah) takes ~6–8 h, so overnight is enough. **First prototype test:** run one puck with ESP-NOW and the hotspot for a few hours and measure the current. | ☆ | **P1** |
+| NF-01 | Battery life | At least one long game evening (≥ 6 h active). Asleep, a puck draws only about 35 µA (see [PARTS.md](PARTS.md#power-no-switch)). Rough estimate for v1 (single LED): ~85–100 mA for a regular puck, ~95–130 mA for the host with the hotspot, so the 3000 mAh battery lasts about 23–35 h, several game evenings. The P2 ring adds more: its 16 WS2812B LEDs draw ~1 mA each even when dark (~16 mA), plus the light itself. The XIAO's charger is slow (~100 mA): charging from empty takes ~30 h, but recharging after one evening (~0.6–0.8 Ah) takes ~6–8 h, so overnight is enough. **First prototype test:** run one puck with ESP-NOW and the hotspot for a few hours and measure the current. | ☆ | **P1** |
 | NF-02 | Low latency | Turn change visible on all pucks in < 200 ms. | ☆ | **P1** |
 | NF-03 | Cost per puck | Nice to keep low, but not a goal for the prototype. | ☆ | P3 |
-| NF-04 | Easy to build | Off-the-shelf parts (XIAO ESP32-S3 + sticker antenna, a 5 mm LED, a panel-mount push button, LiPo; the WS2812B ring in P2), hand-soldered. No custom PCB for v1. | ☆ | **P1** |
+| NF-04 | Easy to build | Off-the-shelf parts (XIAO ESP32-S3 + sticker antenna, an illuminated panel-mount push button, LiPo; the WS2812B ring in P2), hand-soldered. No custom PCB for v1. | ☆ | **P1** |
 | NF-05 | Intuitive without a manual | End turn and pass must be obvious to guests; blink feedback while holding the button helps. | ☆ | **P1** |
 | NF-06 | Open source | Publish firmware, app and print files. | ☆ | P3 |
 
@@ -217,9 +236,9 @@ player moves one seat clockwise (configurable later).
 
 ## Open questions
 
-1. **Push button (v1):** 12 or 16 mm, plastic or metal? Pick one whose
-   depth behind the panel fits the puck's height (see [PARTS.md](PARTS.md)).
-   The lid switch for the P2 lid button is postponed; current recommendation
+1. **Push button (v1):** bought a 12 mm metal button with an LED ring.
+   Still to check: its depth behind the panel (sets the puck's height) and
+   whether its blue 5–12 V ring is bright enough at 3.3 V (see [PARTS.md](PARTS.md)). The lid switch for the P2 lid button is postponed; current recommendation
    there: an MX-style keyboard switch, with a lid skirt that slides inside
    the housing.
 2. **Charging time:** with the 3000 mAh battery and the XIAO's slow charger, is
